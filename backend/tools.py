@@ -3,15 +3,15 @@ from typing import Any
 
 from langchain.tools import tool
 
-from core.formatter import format_device_record, format_idr
-from core.ml_engine import evaluate_used_price
-from core.rag_engine import search_hardware_glossary as _faiss_search_glossary
-from core.retriever import (
+from backend.catalog_lite import (
     SCENARIO_WEIGHTS,
     compare_devices,
-    load_gadgets_df,
+    load_gadgets_rows,
     retrieve_diversified_devices,
 )
+from backend.ml_lite import evaluate_used_price_lite
+from backend.rag_lite import search_hardware_glossary_lite
+from core.formatter import format_device_record, format_idr
 
 _TURN_TRACKER: ContextVar[dict[str, Any] | None] = ContextVar(
     "spekcerdas_backend_turn_tracker", default=None
@@ -121,7 +121,7 @@ def build_valuation_dict(
         if offered_price_idr is not None and int(offered_price_idr) > 0
         else None
     )
-    raw = evaluate_used_price(
+    return evaluate_used_price_lite(
         brand=brand,
         category=category,
         release_year=release_year,
@@ -129,45 +129,9 @@ def build_valuation_dict(
         storage_gb=storage_gb,
         condition=condition,
         battery_health=battery_health,
-        offered_price=normalized_offered,
+        offered_price_idr=normalized_offered,
         model_name=model_name,
     )
-
-    if raw.offered_price_idr is None:
-        status = "Estimasi Pasar"
-        status_detail = "Rentang Nilai Pasar Wajar"
-    elif raw.offered_price_idr < raw.low_price_idr:
-        status = "Di Bawah Pasar"
-        status_detail = "Di Bawah Pasar (Harga miring, wajib cek fisik dan fungsi secara ketat)"
-    elif raw.offered_price_idr <= raw.high_price_idr:
-        status = "Harga Wajar"
-        status_detail = "Harga Wajar (Masuk rentang pasar normal)"
-    else:
-        status = "Kemahalan"
-        status_detail = "Kemahalan (Di atas rentang pasar, disarankan negosiasi)"
-
-    clean_model = (model_name or "").strip() or f"{raw.brand} {raw.category}"
-    return {
-        "category": raw.category,
-        "brand": raw.brand,
-        "model_name": clean_model,
-        "release_year": raw.release_year,
-        "ram_gb": raw.ram_gb,
-        "storage_gb": raw.storage_gb,
-        "condition": raw.condition,
-        "battery_health": raw.battery_health,
-        "inferred_cpu_tier": raw.inferred_cpu_tier,
-        "device_age": raw.device_age,
-        "low_price_idr": raw.low_price_idr,
-        "predicted_price_idr": raw.predicted_price_idr,
-        "high_price_idr": raw.high_price_idr,
-        "offered_price_idr": raw.offered_price_idr,
-        "diff_idr": raw.diff_idr,
-        "diff_pct": raw.diff_pct,
-        "status": status,
-        "status_detail": status_detail,
-        "tips": list(raw.tips),
-    }
 
 
 @tool
@@ -193,9 +157,9 @@ def recommend_gadgets(
         category_norm = tracker["explicit_category"]
 
     try:
-        df = load_gadgets_df()
+        catalog_rows = load_gadgets_rows()
         rows = retrieve_diversified_devices(
-            df=df,
+            rows=catalog_rows,
             max_budget=int(max_budget_idr),
             scenario=scenario_norm,
             category=category_norm,
@@ -206,13 +170,15 @@ def recommend_gadgets(
 
     if not rows:
         if category_norm != "Semua":
-            cat_df = df[df["category"].str.lower() == category_norm.lower()]
+            cat_rows = [
+                r for r in catalog_rows if str(r["category"]).lower() == category_norm.lower()
+            ]
         else:
-            cat_df = df
+            cat_rows = catalog_rows
         min_price = (
-            int(cat_df["price_idr"].min())
-            if not cat_df.empty
-            else (int(df["price_idr"].min()) if not df.empty else 0)
+            min((int(r["price_idr"]) for r in cat_rows), default=0)
+            if cat_rows
+            else min((int(r["price_idr"]) for r in catalog_rows), default=0)
         )
         return (
             f"TIDAK_DITEMUKAN: Tidak ada perangkat kategori '{category_norm}' dengan harga <= "
@@ -246,8 +212,8 @@ def compare_gadgets(device_a: str, device_b: str) -> str:
     )
 
     try:
-        df = load_gadgets_df()
-        result = compare_devices(df=df, device_a=device_a, device_b=device_b)
+        catalog_rows = load_gadgets_rows()
+        result = compare_devices(rows=catalog_rows, device_a=device_a, device_b=device_b)
     except Exception as exc:
         return f"GAGAL_BANDINGKAN: {exc}"
 
@@ -342,7 +308,7 @@ def search_hardware_glossary(query: str) -> str:
     )
 
     try:
-        hits = _faiss_search_glossary(query=query, k=4)
+        hits = search_hardware_glossary_lite(query=query, k=4)
     except Exception as exc:
         return f"GAGAL_RAG: {exc}"
 

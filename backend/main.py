@@ -1,7 +1,4 @@
-from functools import lru_cache
 import os
-from pathlib import Path
-from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -9,17 +6,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-import joblib
-import numpy as np
-import pandas as pd
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
 
 from backend.agent import (
     classify_error,
     generate_used_price_analysis,
     run_chat_turn,
 )
+from backend.catalog_lite import get_dataset_freshness, load_gadgets_rows
+from backend.ml_lite import get_ml_metrics
+from backend.rag_lite import is_rag_ready
 from backend.schemas import (
     CatalogSummaryResponse,
     ChatRequest,
@@ -37,13 +32,9 @@ from backend.tools import (
 )
 from core.config import (
     DEFAULT_LLM_MODEL,
-    FAISS_DIR_PATH,
     HARDWARE_PDF_PATH,
-    PRICE_MODEL_PATH,
     PROJECT_ROOT,
-    USED_GADGETS_CSV_PATH,
 )
-from core.retriever import get_dataset_freshness, load_gadgets_df
 
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
@@ -62,51 +53,6 @@ def _allowed_origins() -> list[str]:
             if cleaned and cleaned not in origins:
                 origins.append(cleaned)
     return origins
-
-
-@lru_cache(maxsize=1)
-def _compute_ml_metrics() -> tuple[int, bool, dict[str, Any]]:
-    """Evaluate trained ML pipeline once on the 80:20 held-out test split and cache results."""
-    used_rows = 0
-    if USED_GADGETS_CSV_PATH.exists():
-        used_df = pd.read_csv(USED_GADGETS_CSV_PATH)
-        used_rows = int(len(used_df))
-    else:
-        used_df = pd.DataFrame()
-
-    model_ready = PRICE_MODEL_PATH.exists()
-    metrics = {"r2": 0.0, "mae_idr": 0, "rmse_idr": 0}
-    if not model_ready or used_df.empty:
-        return used_rows, model_ready, metrics
-
-    try:
-        cat_features = ["category", "brand", "condition"]
-        num_features = [
-            "release_year",
-            "ram_gb",
-            "storage_gb",
-            "cpu_tier",
-            "battery_health",
-            "device_age",
-        ]
-        X = used_df[cat_features + num_features]
-        y = used_df["used_price_idr"]
-        _, X_test, _, y_test = train_test_split(
-            X, y, test_size=0.20, random_state=42
-        )
-        pipeline = joblib.load(PRICE_MODEL_PATH)
-        y_pred = pipeline.predict(X_test)
-        metrics = {
-            "r2": round(float(r2_score(y_test, y_pred)), 4),
-            "mae_idr": int(round(float(mean_absolute_error(y_test, y_pred)))),
-            "rmse_idr": int(
-                round(float(np.sqrt(mean_squared_error(y_test, y_pred))))
-            ),
-        }
-    except Exception:
-        model_ready = False
-
-    return used_rows, model_ready, metrics
 
 
 app = FastAPI(
@@ -135,10 +81,8 @@ async def _validation_exception_handler(_, exc: RequestValidationError):
 
 @app.get("/api/health", response_model=HealthResponse)
 def get_health() -> HealthResponse:
-    df = load_gadgets_df()
     freshness = get_dataset_freshness()
-    min_year = int(df["release_year"].min()) if not df.empty else 2022
-    used_rows, ml_ready, ml_metrics = _compute_ml_metrics()
+    used_rows, ml_ready, ml_metrics = get_ml_metrics()
 
     return HealthResponse(
         status="ok",
@@ -146,14 +90,14 @@ def get_health() -> HealthResponse:
             total_devices=int(freshness["total_devices"]),
             laptops=int(freshness["laptops"]),
             smartphones=int(freshness["smartphones"]),
-            min_release_year=min_year,
+            min_release_year=int(freshness["min_release_year"]),
             max_release_year=int(freshness["max_release_year"]),
             updated_label=str(freshness["updated_label"]),
         ),
         used_dataset_rows=used_rows,
         ml_model_ready=ml_ready,
         ml_metrics=MLMetrics(**ml_metrics),
-        faiss_ready=(FAISS_DIR_PATH / "index.faiss").exists(),
+        faiss_ready=is_rag_ready(),
         pdf_ready=HARDWARE_PDF_PATH.exists(),
         llm_model=DEFAULT_LLM_MODEL,
     )
@@ -165,35 +109,28 @@ def get_catalog_summary(
     scenario: str = Query(default="Kuliah/Kantor"),
     category: str = Query(default="Semua"),
 ) -> CatalogSummaryResponse:
-    df = load_gadgets_df()
-    total_count = int(len(df))
+    rows = load_gadgets_rows()
+    total_count = len(rows)
     scenario_norm = normalize_scenario(scenario)
     category_norm = normalize_category(category)
 
-    filtered = df[df["price_idr"] <= budget]
+    filtered = [r for r in rows if int(r["price_idr"]) <= budget]
     if category_norm != "Semua":
-        filtered = filtered[
-            filtered["category"].str.lower() == category_norm.lower()
+        filtered = [
+            r for r in filtered if str(r["category"]).lower() == category_norm.lower()
         ]
 
-    laptops_matched = int((filtered["category"] == "Laptop").sum())
-    smartphones_matched = int((filtered["category"] == "Smartphone").sum())
-    brands = sorted(
-        str(b) for b in filtered["brand"].dropna().unique().tolist()
-    )
-    min_year = (
-        int(filtered["release_year"].min())
-        if not filtered.empty
-        else (int(df["release_year"].min()) if not df.empty else 2022)
-    )
-    max_year = (
-        int(filtered["release_year"].max())
-        if not filtered.empty
-        else (int(df["release_year"].max()) if not df.empty else 2025)
-    )
+    laptops_matched = sum(1 for r in filtered if r.get("category") == "Laptop")
+    smartphones_matched = sum(1 for r in filtered if r.get("category") == "Smartphone")
+    brands = sorted({str(r["brand"]) for r in filtered if r.get("brand")})
+
+    filtered_years = [int(r["release_year"]) for r in filtered if r.get("release_year")]
+    all_years = [int(r["release_year"]) for r in rows if r.get("release_year")]
+    min_year = min(filtered_years) if filtered_years else (min(all_years) if all_years else 2022)
+    max_year = max(filtered_years) if filtered_years else (max(all_years) if all_years else 2025)
 
     return CatalogSummaryResponse(
-        matched_count=int(len(filtered)),
+        matched_count=len(filtered),
         total_count=total_count,
         laptops_matched=laptops_matched,
         smartphones_matched=smartphones_matched,

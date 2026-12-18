@@ -98,7 +98,7 @@ def get_health() -> HealthResponse:
         ml_model_ready=ml_ready,
         ml_metrics=MLMetrics(**ml_metrics),
         faiss_ready=is_rag_ready(),
-        pdf_ready=HARDWARE_PDF_PATH.exists(),
+        pdf_ready=HARDWARE_PDF_PATH.exists() or is_rag_ready(),
         llm_model=DEFAULT_LLM_MODEL,
     )
 

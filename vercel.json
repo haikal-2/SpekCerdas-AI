@@ -7,7 +7,7 @@
       "functions": {
         "api/index.py": {
           "maxDuration": 60,
-          "includeFiles": "{backend/**,core/config.py,core/formatter.py,core/__init__.py,data/processed/**,data/docs/**,models/used_price_trees.json}"
+          "includeFiles": "{backend/**,core/config.py,core/formatter.py,core/__init__.py,data/processed/**,data/docs/panduan_hardware.pdf,models/used_price_trees.json}"
         }
       }
     },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Menu, SquarePen } from "lucide-react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 import { ChatComposer } from "./components/ChatComposer";
 import { ChatThread } from "./components/ChatThread";
 import { DatasetInfoModal } from "./components/DatasetInfoModal";
@@ -527,6 +528,7 @@ export default function App() {
         onRetry={() => void loadHealth()}
         onClose={() => setOpenModal("none")}
       />
+      <SpeedInsights />
     </div>
   );
 }

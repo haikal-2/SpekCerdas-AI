@@ -1,0 +1,270 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #131314;
+    color: #e3e3e3;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    min-height: 100%;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #a8c7fa;
+    outline-offset: 2px;
+  }
+}
+
+.prompt-textarea:focus-visible {
+  outline: none;
+}
+
+/* Brand gradient derived directly from the SpekCerdas logo (teal -> blue -> violet) */
+.brand-greeting-text {
+  background: linear-gradient(95deg, #5eead4 0%, #93c5fd 52%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Calm matte composer at rest; softly illuminates with logo hues on focus or while typing */
+.composer-shell {
+  position: relative;
+  border-radius: 26px;
+  padding: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 280ms ease, box-shadow 320ms ease;
+}
+
+.composer-shell:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.composer-shell:focus-within,
+.composer-shell.is-active {
+  background: linear-gradient(
+    110deg,
+    rgba(45, 212, 191, 0.62) 0%,
+    rgba(96, 165, 250, 0.62) 50%,
+    rgba(167, 139, 250, 0.62) 100%
+  );
+  box-shadow:
+    0 0 0 1px rgba(96, 165, 250, 0.12),
+    0 8px 30px -10px rgba(45, 212, 191, 0.24),
+    0 8px 30px -10px rgba(147, 51, 234, 0.2);
+}
+
+.composer-inner {
+  border-radius: 25px;
+  background-color: #1e1f20;
+}
+
+/* Soft ambient halo used exclusively behind the logo on the opening splash screen */
+.splash-aura {
+  background: radial-gradient(
+    circle,
+    rgba(45, 212, 191, 0.24) 0%,
+    rgba(59, 130, 246, 0.18) 38%,
+    rgba(147, 51, 234, 0.12) 62%,
+    transparent 76%
+  );
+}
+
+@keyframes logoBreath {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 4px rgba(45, 212, 191, 0.35));
+  }
+  50% {
+    transform: scale(1.07);
+    filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.55));
+  }
+}
+
+.logo-think {
+  animation: logoBreath 1.8s ease-in-out infinite;
+}
+
+.range-gemini {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: #333537;
+}
+
+.range-gemini::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #a8c7fa;
+  border: 2px solid #131314;
+  cursor: pointer;
+}
+
+.range-gemini::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #a8c7fa;
+  border: 2px solid #131314;
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 199, 197, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(196, 199, 197, 0.38);
+}
+
+/* Markdown prose inside AI replies */
+.md-prose {
+  color: #e3e3e3;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.md-prose p {
+  margin-top: 0.55rem;
+  margin-bottom: 0.55rem;
+}
+
+.md-prose p:first-child {
+  margin-top: 0;
+}
+
+.md-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.md-prose h1,
+.md-prose h2,
+.md-prose h3,
+.md-prose h4 {
+  color: #f1f3f4;
+  font-weight: 600;
+  margin-top: 1.15rem;
+  margin-bottom: 0.45rem;
+  letter-spacing: -0.01em;
+}
+
+.md-prose h2 {
+  font-size: 1.075rem;
+}
+
+.md-prose h3 {
+  font-size: 0.975rem;
+}
+
+.md-prose strong {
+  color: #f1f3f4;
+  font-weight: 600;
+}
+
+.md-prose ul,
+.md-prose ol {
+  margin: 0.55rem 0;
+  padding-left: 1.35rem;
+}
+
+.md-prose ul {
+  list-style-type: disc;
+}
+
+.md-prose ol {
+  list-style-type: decimal;
+}
+
+.md-prose li {
+  margin: 0.3rem 0;
+}
+
+.md-prose code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.84em;
+  background: #282a2c;
+  color: #c2e7ff;
+  padding: 0.14rem 0.4rem;
+  border-radius: 0.35rem;
+}
+
+.md-prose pre {
+  margin: 0.8rem 0;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  background: #1e1f20;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+}
+
+.md-prose pre code {
+  background: transparent;
+  padding: 0;
+  color: #e3e3e3;
+}
+
+.md-prose blockquote {
+  border-left: 3px solid #a8c7fa;
+  padding-left: 0.9rem;
+  margin: 0.7rem 0;
+  color: #c4c7c5;
+}
+
+.md-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.md-prose th {
+  text-align: left;
+  font-weight: 600;
+  color: #f1f3f4;
+  background: #232426;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.65rem 0.85rem;
+  white-space: nowrap;
+}
+
+.md-prose td {
+  color: #d3d6d4;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 0.6rem 0.85rem;
+  vertical-align: top;
+}
+
+.md-prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.md-prose tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-think {
+    animation: none;
+  }
+}

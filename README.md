@@ -1,5 +1,7 @@
 # SpekCerdas AI
 
+**Live Demo (Vercel):** https://spekcerdas-ai.vercel.app
+
 SpekCerdas AI adalah aplikasi web konsultasi gadget (laptop dan smartphone) berbasis arsitektur full-stack dengan FastAPI, React, Data Science tabular (`pandas`), regresi Machine Learning (`scikit-learn`), RAG glosarium hardware (`FAISS` + `PyMuPDF`), serta LangChain Agent dengan Google Gemini (`models/gemini-3.5-flash-lite`).
 
 Aplikasi ini membantu pengguna memilih perangkat sesuai anggaran dan skenario penggunaan, membandingkan dua perangkat secara head-to-head, menaksir harga wajar gadget bekas, serta memahami istilah teknis hardware berdasarkan dokumen PDF lokal.
